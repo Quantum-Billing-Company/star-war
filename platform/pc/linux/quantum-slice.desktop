@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Quantum Slice
+Name[ar]=كوانتم سلايس
+Comment=Slice fruit with your whole body in front of the webcam
+Comment[ar]=اقطع الفواكه بجسمك كله أمام الكاميرا
+Exec=quantum-slice
+Icon=quantum-slice
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=fruit;camera;webcam;motion;

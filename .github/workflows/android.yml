@@ -1,0 +1,85 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Release signing key (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build APK and app bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Version code: minutes since 1970, so every build goes up.
+          export BUILD_NUMBER=$(( $(date +%s) / 60 ))
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION_NAME="${GITHUB_REF_NAME#v}"; fi
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk ../out/ninja.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../out/ninja.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ninja-android
+          path: out/*
+      - name: Check Google Play key
+        id: play
+        env:
+          KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+        run: echo "configured=$([ -n "$KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Publish to Google Play (production)
+        # On a version tag: git tag v1.0.0 && git push --tags.
+        if: steps.play.outputs.configured == 'true' && startsWith(github.ref, 'refs/tags/v')
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          packageName: com.quantumbilling.ninja
+          releaseFiles: out/ninja.aab
+          track: production
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+      - name: Publish the APK and website to the public repo
+        # On a version tag, when PUBLIC_REPO_TOKEN (contents write on
+        # Quantum-Billing-Company/public) is set.
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "PUBLIC_REPO_TOKEN is not set, skipping"; exit 0; fi
+          version="${GITHUB_REF_NAME#v}"
+          tag="ninja-v$version"
+          if gh release view "$tag" --repo Quantum-Billing-Company/public >/dev/null 2>&1; then
+            gh release upload "$tag" out/ninja.apk --clobber --repo Quantum-Billing-Company/public
+          else
+            gh release create "$tag" out/ninja.apk --repo Quantum-Billing-Company/public \
+              --title "Quantum Slice $version" --notes "Quantum Slice $version for Android."
+          fi
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/Quantum-Billing-Company/public.git" pub
+          rm -rf pub/ninja && mkdir -p pub/ninja && cp -r docs/. pub/ninja/
+          cd pub
+          git config user.name codejq
+          git config user.email codejq@users.noreply.github.com
+          git add ninja
+          git diff --cached --quiet || git commit -m "Quantum Slice website $version [skip ci]"
+          git push

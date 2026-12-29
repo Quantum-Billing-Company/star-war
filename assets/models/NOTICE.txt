@@ -1,0 +1,3 @@
+pose_landmarker_lite.task, pose_landmarker_full.task, face_landmarker.task
+  MediaPipe models by Google, licensed under the Apache License 2.0.
+  https://ai.google.dev/edge/mediapipe

@@ -1,0 +1,5 @@
+pose_lite.onnx, pose_full.onnx, face_mesh.onnx
+  The landmark models from MediaPipe's Pose Landmarker (lite and full) and Face
+  Landmarker by Google, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0),
+  converted to ONNX by tools/pc/convert_models.py with only the landmark and
+  presence outputs kept. Used by the Windows and Linux game.

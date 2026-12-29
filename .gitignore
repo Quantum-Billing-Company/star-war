@@ -1,0 +1,12 @@
+build/
+build-pc/
+out/
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+android/build/
+android/local.properties
+*.iml
+.idea/
+.DS_Store
+players.dat
