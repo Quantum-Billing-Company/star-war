@@ -22,6 +22,7 @@
 #include "tracker.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../../third_party/stb/stb_image_write.h"
+#define STB_IMAGE_IMPLEMENTATION
 #include "../../third_party/stb/stb_image.h"
 
 using namespace ns;
