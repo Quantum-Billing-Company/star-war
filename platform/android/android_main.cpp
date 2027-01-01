@@ -1,5 +1,5 @@
 // Android entry point: window and EGL, touch and keys, AAudio sound,
-// haptics and the bridge to the camera code in NinjaActivity. The game is in src/.
+// haptics and the bridge to the camera code in WingActivity. The game is in src/.
 #include <EGL/egl.h>
 #include <aaudio/AAudio.h>
 #include <android/asset_manager.h>
@@ -181,7 +181,7 @@ void handleCmd(android_app* app, int32_t cmd) {
             if (app->window && initDisplay(e)) {
                 if (!e->game) {
                     e->game = std::make_unique<App>(e->platform.get());
-                    if (!e->game->init(e->width, e->height)) __android_log_print(ANDROID_LOG_ERROR, "ninja", "init failed");
+                    if (!e->game->init(e->width, e->height)) __android_log_print(ANDROID_LOG_ERROR, "wing", "init failed");
                 } else {
                     e->game->resize(e->width, e->height);
                 }

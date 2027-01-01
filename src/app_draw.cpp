@@ -47,7 +47,7 @@ void App::drawScene() {
     vec3 acc[2] = {accent(0), accent(1)};
     if (screen_ == Screen::Select) {
         float t = time_;
-        renderer_.setCamera(vec3(std::sin(t * 0.15f) * 1.5f, 3.2f, 18.5f), vec3(0, -0.2f, 0), 36 * kDeg);
+        renderer_.setCamera(vec3(std::sin(t * 0.15f) * 1.5f, 4.8f, 25.0f), vec3(0, -1.6f, 0), 34 * kDeg);
         renderer_.sky(1);
         float padX[3] = {-6.5f, 0.0f, 6.5f};
         vec3 padCol[3];
@@ -87,8 +87,13 @@ void App::drawScene() {
         float sh = space_.shake();
         vec3 jitter = sh > 0 ? vec3(std::sin(time_ * 63.0f), std::cos(time_ * 51.0f), 0) * sh * 0.25f : vec3(0, 0, 0);
         bool two = space_.players() > 1;
-        vec3 eye(camX_ * 0.4f, 3.4f + camY_ * 0.3f + (two ? 1.0f : 0.0f), two ? 19.0f : 15.5f);
+        vec3 eye(camX_ * 0.4f, 2.9f + camY_ * 0.3f + (two ? 1.2f : 0.0f), two ? 18.0f : 12.5f);
         vec3 target(camX_ * 0.55f, camY_ * 0.45f + 0.6f, -40.0f);
+        if (screen_ == Screen::Title || screen_ == Screen::HowTo || screen_ == Screen::Settings || screen_ == Screen::Camera) {
+            // menus: the ship flies a little above the middle, clear of the cards
+            eye = vec3(camX_ * 0.4f, -1.2f + camY_ * 0.3f, 14.0f);
+            target = vec3(camX_ * 0.5f, camY_ * 0.4f + 2.2f, -40.0f);
+        }
         renderer_.setCamera(eye + jitter, target + jitter, 52 * kDeg, -camRoll_ * 0.12f);
         renderer_.sky(0);
         renderer_.space(space_, time_, acc);
@@ -146,11 +151,12 @@ void App::drawCursors() {
 }
 
 void App::drawFigure(const BodyFrame& b, float x, float y, float w, float h, vec4 c, float width) {
-    // picture coordinates (y down) into the box, keeping proportions
+    // picture coordinates (y down); a fixed window around the body so moves
+    // keep their size: 0.62 picture heights wide, the whole height tall
     float ia = 4.0f / 3.0f;
-    float s = std::min(w / ia, h);
-    float ox = x + (w - s * ia) * 0.5f, oy = y + (h - s) * 0.5f;
-    auto P = [&](int k) { return vec2(ox + b.lm[size_t(k)].x * ia * s, oy + b.lm[size_t(k)].y * s); };
+    float s = std::min(w / 0.62f, h / 1.0f);
+    float cx = x + w * 0.5f, oy = y + (h - s) * 0.5f + 0.05f * s;
+    auto P = [&](int k) { return vec2(cx + (b.lm[size_t(k)].x - 0.5f) * ia * s, oy + b.lm[size_t(k)].y * s); };
     for (const auto& bn : kBones) {
         vec2 a = P(bn[0]), bb = P(bn[1]);
         ui_.line(a.x, a.y, bb.x, bb.y, width, c);
@@ -161,7 +167,7 @@ void App::drawFigure(const BodyFrame& b, float x, float y, float w, float h, vec
     ui_.ring(nose.x, nose.y, hr, width * 0.8f, c);
     for (int k : {LeftWrist, RightWrist}) {
         vec2 p = P(k);
-        // fists forward glow bigger
+        // fists pushed toward the camera look bigger
         float fwd = -(b.lm[size_t(k)].z - b.lm[size_t(k == LeftWrist ? LeftShoulder : RightShoulder)].z) * 8.0f;
         ui_.circle(p.x, p.y, width * (1.3f + clampf(fwd, 0, 1.5f)), kGold);
     }
@@ -257,8 +263,8 @@ void App::drawHowTo() {
     float u = ui_.unit();
     ui_.rect(0, 0, float(w_), float(h_), vec4(0.0f, 0.01f, 0.04f, 0.55f));
     ui_.text(tr(S::HowToPlay), w_ * 0.5f, 52 * u, 40 * u, kGold, Align::Center);
-    float cw = std::min(400 * u, (w_ - 120 * u) / 3), ch = 178 * u, gx = 22 * u, gy = 16 * u;
-    float x0 = (w_ - (3 * cw + 2 * gx)) * 0.5f, y0 = 96 * u;
+    float cw = std::min(400 * u, (w_ - 120 * u) / 3), ch = 166 * u, gx = 22 * u, gy = 12 * u;
+    float x0 = (w_ - (3 * cw + 2 * gx)) * 0.5f, y0 = 88 * u;
     for (int i = 0; i < 9; ++i) {
         float x = x0 + (i % 3) * (cw + gx), y = y0 + (i / 3) * (ch + gy);
         bool weapon = i >= 4;
@@ -274,7 +280,7 @@ void App::drawHowTo() {
         ui_.text(tr(weapon ? S::Weapon : S::Flight), rtl ? tx + tw : tx, y + 58 * u, 13 * u, vec4(1, 1, 1, 0.55f), rtl ? Align::Right : Align::Left);
         ui_.paragraph(tr(kMoveDesc[i]), rtl ? tx + tw : tx, y + 82 * u, 16 * u, tw, kSoft, rtl ? Align::Right : Align::Left, 1.3f);
     }
-    if (button(tr(S::Back), w_ * 0.5f - 120 * u, h_ - 76 * u, 240 * u, 54 * u, true)) screen_ = Screen::Title;
+    if (button(tr(S::Back), w_ * 0.5f - 120 * u, h_ - 66 * u, 240 * u, 50 * u, true)) screen_ = Screen::Title;
 }
 
 // ---------------------------------------------------------------- ship choice
@@ -282,7 +288,7 @@ void App::drawSelect() {
     float u = ui_.unit();
     ui_.textShadow(tr(S::ChooseShip), w_ * 0.5f, 56 * u, 40 * u, kGold, Align::Center);
     for (int i = 0; i < players_; ++i) {
-        float pw = 440 * u, ph = 250 * u;
+        float pw = 440 * u, ph = 292 * u;
         float px = players_ == 1 ? (w_ - pw) * 0.5f : (i == 0 ? 40 * u : w_ - pw - 40 * u), py = h_ - ph - 40 * u;
         vec4 acc = pcol(i);
         ShipKind k = kinds_[i];

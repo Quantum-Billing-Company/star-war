@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Quantum Wing
+Name[ar]=كوانتم وينج
+Comment=Fly a starfighter with your whole body in front of the webcam
+Comment[ar]=قد مركبة فضائية بجسمك كله أمام الكاميرا
+Exec=quantum-wing
+Icon=quantum-wing
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=space;shooter;camera;webcam;motion;

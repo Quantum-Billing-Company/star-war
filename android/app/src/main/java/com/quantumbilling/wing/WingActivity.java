@@ -1,4 +1,4 @@
-package com.quantumbilling.ninja;
+package com.quantumbilling.wing;
 
 import android.Manifest;
 import android.app.NativeActivity;
@@ -53,12 +53,12 @@ import java.util.List;
  * RGBA in C++, tracked here, and the landmarks are handed back to C++.
  * Nothing leaves the phone.
  */
-public class NinjaActivity extends NativeActivity {
+public class WingActivity extends NativeActivity {
     static {
-        System.loadLibrary("ninja");
+        System.loadLibrary("wing");
     }
 
-    private static final String TAG = "ninja";
+    private static final String TAG = "wing";
     private static final int REQ_CAMERA = 7;
     private static final int CAM_W = 640, CAM_H = 480;
 
@@ -206,7 +206,7 @@ public class NinjaActivity extends NativeActivity {
     @SuppressWarnings("MissingPermission")
     private void startCamera() {
         if (camThread == null) {
-            camThread = new HandlerThread("ninja-camera");
+            camThread = new HandlerThread("wing-camera");
             camThread.start();
             camHandler = new Handler(camThread.getLooper());
         }

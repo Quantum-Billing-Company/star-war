@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ninja"
+rootProject.name = "wing"
 include(":app")

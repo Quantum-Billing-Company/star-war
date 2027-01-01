@@ -1,4 +1,4 @@
-// JNI entry points used by NinjaActivity: camera frames to RGBA (rotated
+// JNI entry points used by WingActivity: camera frames to RGBA (rotated
 // upright and mirrored like a selfie), body and face landmarks, camera state.
 #include <jni.h>
 #include <algorithm>
@@ -16,7 +16,7 @@ std::atomic<bool> gCameraDenied{false};
 
 static inline uint8_t clamp8(int v) { return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v)); }
 
-extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_nativeConvertFrame(
+extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeConvertFrame(
     JNIEnv* env, jclass, jobject yBuf, jobject uBuf, jobject vBuf, jint w, jint h, jint yStride, jint uvStride, jint uvPixelStride,
     jint rotation, jobject outBuf, jint ow, jint oh) {
     const uint8_t* Y = static_cast<const uint8_t*>(env->GetDirectBufferAddress(yBuf));
@@ -59,7 +59,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_na
     f.cameraRunning = true;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_nativeOnPoses(JNIEnv* env, jclass, jfloatArray data,
+extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeOnPoses(JNIEnv* env, jclass, jfloatArray data,
                                                                                             jint count, jlong timeNanos) {
     std::vector<BodyFrame> bodies;
     if (count > 0) {
@@ -81,7 +81,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_na
     f.bodySerial++;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_nativeOnFaces(JNIEnv* env, jclass, jfloatArray points,
+extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeOnFaces(JNIEnv* env, jclass, jfloatArray points,
                                                                                             jfloatArray matrices, jint count) {
     std::vector<FaceFrame> faces;
     if (count > 0) {
@@ -107,7 +107,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_na
     f.faceSerial++;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_ninja_NinjaActivity_nativeCameraState(JNIEnv*, jclass, jboolean permission,
+extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeCameraState(JNIEnv*, jclass, jboolean permission,
                                                                                                 jboolean denied, jboolean running) {
     gCameraPermission = permission != JNI_FALSE;
     gCameraDenied = denied != JNI_FALSE;

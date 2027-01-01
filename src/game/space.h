@@ -78,6 +78,7 @@ struct Enemy {
     bool locked = false;
     float holdZ = -150;    // carrier
     float launchT = 4;
+    float hold = 0;        // time spent hovering in front of the players
 };
 
 struct Bolt {

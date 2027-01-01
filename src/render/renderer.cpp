@@ -216,16 +216,16 @@ void Renderer::sky(int scene) {
     sky_.set("uInvViewProj", viewProj_.inverse());
     sky_.set("uCamPos", eye_);
     sky_.set("uTime", time_);
-    sky_.set("uSunDir", normalize(vec3(-0.6f, 0.45f, -0.65f)));
+    sky_.set("uSunDir", normalize(vec3(0.6f, 0.5f, 0.3f)));
     if (scene == 0) {
-        sky_.set("uPlanetDir", normalize(vec3(-0.62f, 0.34f, -1.0f)));
+        sky_.set("uPlanetDir", normalize(vec3(0.6f, 0.36f, -1.0f)));
         sky_.set("uPlanetSize", 0.13f);
         sky_.set("uPlanetA", vec3(0.03f, 0.08f, 0.2f));
         sky_.set("uPlanetB", vec3(0.3f, 0.45f, 0.62f));
         sky_.set("uRim", vec3(0.25f, 0.55f, 1.0f));
         sky_.set("uNebA", vec3(0.002f, 0.003f, 0.012f));
-        sky_.set("uNebB", vec3(0.09f, 0.015f, 0.10f));
-        sky_.set("uNebC", vec3(0.008f, 0.035f, 0.06f));
+        sky_.set("uNebB", vec3(0.05f, 0.01f, 0.06f));
+        sky_.set("uNebC", vec3(0.006f, 0.022f, 0.04f));
     } else {
         sky_.set("uPlanetDir", normalize(vec3(0.75f, 0.12f, -1.0f)));
         sky_.set("uPlanetSize", 0.22f);
@@ -251,9 +251,9 @@ void Renderer::setMeshUniforms(Program& p) {
     p.use();
     p.set("uViewProj", viewProj_);
     p.set("uCamPos", eye_);
-    p.set("uSunDir", normalize(vec3(-0.6f, 0.45f, 0.35f)));
+    p.set("uSunDir", normalize(vec3(0.6f, 0.5f, 0.3f)));
     p.set("uSunCol", vec3(1.0f, 0.92f, 0.82f) * 1.6f);
-    p.set("uFillDir", normalize(vec3(0.7f, -0.3f, 0.4f)));
+    p.set("uFillDir", normalize(vec3(-0.7f, -0.2f, 0.4f)));
     p.set("uFillCol", skyScene_ == 0 ? vec3(0.25f, 0.4f, 0.9f) : vec3(0.9f, 0.5f, 0.3f));
     p.set("uTime", time_);
     glActiveTexture(GL_TEXTURE5);
@@ -343,9 +343,9 @@ void Renderer::ship(ShipKind k, vec3 pos, quat rot, vec3 accent, float engine, f
         vec3 at = pos + rot.rotate(engineAt_[ki][e] * scale);
         float r = engineR_[ki] * scale;
         float flick = 0.85f + 0.15f * std::sin(time_ * 40.0f + e * 2.0f);
-        billboard(at, r * (2.6f + engine * 1.5f), vec3(1.0f, 0.55f, 0.2f), (1.4f + engine) * flick * fade, 0);
+        billboard(at, r * (1.7f + engine * 0.8f), vec3(1.0f, 0.55f, 0.2f), (0.5f + engine * 0.5f) * flick * fade, 0);
         vec3 back = rot.rotate(vec3(0, 0, 1));
-        streak(at, at + back * (1.2f + engine * 3.5f) * scale * flick, r * 0.9f, vec3(1.0f, 0.45f, 0.15f), (0.8f + engine) * fade, 1);
+        streak(at, at + back * (1.2f + engine * 3.5f) * scale * flick, r * 0.8f, vec3(1.0f, 0.45f, 0.15f), (0.5f + engine) * fade, 1);
     }
 }
 
@@ -358,8 +358,8 @@ void Renderer::dust(float speed, float travel) {
         auto r = [&](int k) { uint32_t x = h ^ (uint32_t(k) * 2246822519u); x = (x ^ (x >> 15)) * 2246822519u; return float((x ^ (x >> 13)) & 0xFFFF) / 65535.0f; };
         float x = (r(1) - 0.5f) * 90.0f, y = (r(2) - 0.5f) * 55.0f;
         if (std::fabs(x) < 3 && std::fabs(y) < 3) x += 6;
-        float z = std::fmod(r(3) * L + travel, L) - L + 12.0f;
-        float fade = saturate((z + L) / 60.0f) * saturate((12.0f - z) / 10.0f);
+        float z = std::fmod(r(3) * L + travel, L) - L - 4.0f;
+        float fade = saturate((z + L) / 60.0f) * saturate((-4.0f - z) / 14.0f);
         streak(vec3(x, y, z), vec3(x, y, z - len), 0.05f, vec3(0.6f, 0.75f, 1.0f), 0.5f * fade, 4);
     }
 }
@@ -376,21 +376,21 @@ void Renderer::space(const Space& s, float time, const vec3* accents) {
         const Mesh* m = &shard_;
         float sc = 1.0f;
         switch (e.kind) {
-            case EnemyKind::Shard: m = &shard_; sc = 1.15f; break;
-            case EnemyKind::Diver: m = &diver_; break;
-            case EnemyKind::Mine: m = &mine_; break;
-            case EnemyKind::Rock: m = &rocks_[e.id % 4]; sc = e.size * 1.2f; break;
-            case EnemyKind::Carrier: m = &carrier_; sc = 1.0f; break;
+            case EnemyKind::Shard: m = &shard_; sc = 2.1f; break;
+            case EnemyKind::Diver: m = &diver_; sc = 1.9f; break;
+            case EnemyKind::Mine: m = &mine_; sc = 1.9f; break;
+            case EnemyKind::Rock: m = &rocks_[e.id % 4]; sc = e.size * 2.1f; break;
+            case EnemyKind::Carrier: m = &carrier_; sc = 2.2f; break;
         }
         float fade = saturate((e.pos.z + 300.0f) / 60.0f);
         drawMesh(*m, mat4::trs(e.pos, e.rot, vec3(sc)), vec3(1, 1, 1), vec3(1), 0, e.flash, fade);
         if (e.kind == EnemyKind::Shard || e.kind == EnemyKind::Diver)
-            billboard(e.pos + e.rot.rotate(vec3(0, 0, e.kind == EnemyKind::Diver ? 0.9f : -0.25f)), 1.1f, vec3(1.0f, 0.15f, 0.6f), 0.9f * fade, 0);
+            billboard(e.pos + e.rot.rotate(vec3(0, 0, e.kind == EnemyKind::Diver ? 1.7f : -0.5f)), 2.0f, vec3(1.0f, 0.15f, 0.6f), 0.9f * fade, 0);
         if (e.kind == EnemyKind::Mine)
-            billboard(e.pos, 2.0f, vec3(1.0f, 0.4f, 0.1f), (0.4f + 0.4f * std::sin(time_ * 8.0f + e.id)) * fade, 0);
+            billboard(e.pos, 3.6f, vec3(1.0f, 0.4f, 0.1f), (0.4f + 0.4f * std::sin(time_ * 8.0f + e.id)) * fade, 0);
         if (e.kind == EnemyKind::Carrier) {
-            billboard(e.pos + e.rot.rotate(vec3(0, 0, -9.3f)), 4.0f, vec3(1.0f, 0.2f, 0.6f), 1.2f, 0);
-            for (int sd = -1; sd <= 1; sd += 2) billboard(e.pos + e.rot.rotate(vec3(sd * 7.2f, -0.6f, -6.7f)), 1.8f, vec3(1.0f, 0.2f, 0.6f), 1.0f, 0);
+            billboard(e.pos + e.rot.rotate(vec3(0, 0, -9.3f) * 2.2f), 8.0f, vec3(1.0f, 0.2f, 0.6f), 1.2f, 0);
+            for (int sd = -1; sd <= 1; sd += 2) billboard(e.pos + e.rot.rotate(vec3(sd * 7.2f, -0.6f, -6.7f) * 2.2f), 3.8f, vec3(1.0f, 0.2f, 0.6f), 1.0f, 0);
         }
     }
     // missiles
@@ -436,7 +436,7 @@ void Renderer::space(const Space& s, float time, const vec3* accents) {
             streak(m.trail[k - 1], m.trail[k], 0.25f + (1 - a) * 0.4f, vec3(0.85f, 0.9f, 1.0f), 0.5f * a, 6);
         }
         vec3 back = m.pos - normalize(m.vel) * 0.9f;
-        billboard(back, 0.9f, vec3(1.0f, 0.7f, 0.3f), 2.0f, 0);
+        billboard(back, 0.7f, vec3(1.0f, 0.7f, 0.3f), 1.1f, 0);
     }
     // ion sweep blade
     for (const auto& sw : s.sweeps()) {
@@ -474,7 +474,7 @@ void Renderer::hangar(int pads, const float* padX, const vec3* padCol) {
     glEnable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     setMeshUniforms(mesh_);
-    drawMesh(floor_, mat4::trs(vec3(0, -1.6f, 0), quat(), vec3(40.0f, 1.0f, 40.0f)), vec3(1), vec3(1), 0, 0);
+    drawMesh(floor_, mat4::trs(vec3(0, -1.6f, 0), quat(), vec3(40.0f, 1.0f, 40.0f)), vec3(1), vec3(1), 0, 0, 0.5f);
     for (int i = 0; i < pads; ++i) {
         flatRing(vec3(padX[i], -1.5f, 0), vec3(0, 1, 0), 3.0f, padCol[i], 2.0f, 0.035f);
         flatRing(vec3(padX[i], -1.5f, 0), vec3(0, 1, 0), 2.6f, padCol[i], 0.5f, 0.02f);

@@ -71,7 +71,7 @@ void main() {
     float n2 = fbm(dir * 1.3 + vec3(0.7, 0.1, 0.3));
     vec3 neb = mix(uNebA, uNebC, smoothstep(0.35, 0.6, n));
     neb = mix(neb, uNebB, smoothstep(0.55, 0.78, n2) * 0.9);
-    neb *= 0.6 + 0.8 * smoothstep(0.3, 0.7, n * n2 * 2.0);
+    neb *= 0.5 + 0.6 * smoothstep(0.3, 0.7, n * n2 * 2.0);
     vec3 col = neb;
     // stars, three sizes, a few tinted
     float s = starLayer(dir, 160.0, 0.86) * 2.5 + starLayer(dir, 330.0, 0.9) * 1.6 + starLayer(dir, 620.0, 0.93) * 1.0;
@@ -217,7 +217,7 @@ void main() {
     } else {
         // hangar floor: dark and glossy
         float grid = max(smoothstep(0.96, 1.0, fract(vLocal.x * 6.0)), smoothstep(0.96, 1.0, fract(vLocal.z * 6.0)));
-        col = lit(base, n, v, 0.6, 200.0, 1.2) + vec3(0.1, 0.2, 0.35) * grid * 0.25;
+        col = lit(base, n, v, 0.6, 200.0, 0.35) + vec3(0.1, 0.2, 0.35) * grid * 0.5;
     }
     col = mix(col, col * vec3(1.6, 0.5, 0.5) + vec3(0.4, 0.0, 0.0), uHurt);
     col += vec3(1.5, 1.2, 1.0) * uFlash;

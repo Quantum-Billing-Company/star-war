@@ -1,4 +1,4 @@
-Package: quantum-slice
+Package: quantum-wing
 Version: @VERSION@
 Section: games
 Priority: optional
@@ -6,9 +6,10 @@ Architecture: amd64
 Installed-Size: @SIZE@
 Depends: libc6 (>= 2.35), libstdc++6, libgl1
 Maintainer: Quantum Billing Company <codejq@users.noreply.github.com>
-Homepage: https://quantum-billing-company.github.io/public/ninja/
-Description: Slice flying fruit with your whole body in front of the webcam
- Quantum Slice is a camera game: stand about two metres from your webcam and
- slice flying fruit with your hands, head the high ones and jump to smash the
- low ones. Play alone or with a friend, in English or Arabic. Body tracking
- runs on this computer; the camera picture is never recorded or sent.
+Homepage: https://github.com/Quantum-Billing-Company/star-war
+Description: Fly a starfighter with your whole body in front of the webcam
+ Quantum Wing is a camera space shooter: stand about two metres from your
+ webcam, lean and crouch to fly, punch for lasers, swipe for the ion sweep,
+ push both fists for missiles and cross your arms for the shield. Play alone
+ or with a friend, in English or Arabic. Body tracking runs on this computer;
+ the camera picture is never recorded or sent.

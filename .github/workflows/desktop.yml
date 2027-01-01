@@ -3,7 +3,6 @@ name: Windows and Ubuntu
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -30,13 +29,13 @@ jobs:
           cmake -S . -B build -A x64 -DNS_PC=ON `
             -DCMAKE_PREFIX_PATH="$PWD/deps/SDL3-$env:SDL_VERSION/cmake" `
             -DONNXRUNTIME_DIR="$PWD/deps/onnxruntime-win-x64-$env:ORT_VERSION"
-          cmake --build build --config Release --target quantum-slice
+          cmake --build build --config Release --target quantum-wing
       - name: Package
         shell: pwsh
         run: |
-          $out = "QuantumSlice-windows-x64"
+          $out = "QuantumWing-windows-x64"
           New-Item -ItemType Directory -Force "$out/assets", "$out/licenses" | Out-Null
-          Copy-Item build/Release/QuantumSlice.exe $out/
+          Copy-Item build/Release/QuantumWing.exe $out/
           Copy-Item "deps/SDL3-$env:SDL_VERSION/lib/x64/SDL3.dll" $out/
           Copy-Item "deps/onnxruntime-win-x64-$env:ORT_VERSION/lib/onnxruntime.dll" $out/
           Copy-Item "deps/onnxruntime-win-x64-$env:ORT_VERSION/lib/onnxruntime_providers_shared.dll" $out/
@@ -55,20 +54,20 @@ jobs:
         run: |
           Invoke-WebRequest "https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z" -OutFile deps/mesa.7z
           7z x deps/mesa.7z -odeps/mesa | Out-Null
-          Copy-Item -Recurse QuantumSlice-windows-x64 citest
+          Copy-Item -Recurse QuantumWing-windows-x64 citest
           Copy-Item deps/mesa/x64/*.dll citest/
           $env:GALLIUM_DRIVER = "llvmpipe"
           $env:SDL_AUDIO_DRIVER = "dummy"
-          $p = Start-Process -FilePath citest/QuantumSlice.exe -ArgumentList "--demo","--shot","$PWD/ci-title-windows.png","--frames","60" -PassThru -Wait
+          $p = Start-Process -FilePath citest/QuantumWing.exe -ArgumentList "--demo","--shot","$PWD/ci-title-windows.png","--frames","60" -PassThru -Wait
           if (-not (Test-Path ci-title-windows.png)) { throw "the game did not start" }
-          $p = Start-Process -FilePath citest/QuantumSlice.exe -ArgumentList "--image","$PWD/docs/screenshots/en-versus.jpg","--shot","$PWD/ci-track-windows.png","--frames","90" -PassThru -Wait
+          $p = Start-Process -FilePath citest/QuantumWing.exe -ArgumentList "--image","$PWD/tests/data/people.jpg","--shot","$PWD/ci-track-windows.png","--frames","90" -PassThru -Wait
           Get-Content ci-track-windows.png.txt
           if (-not (Select-String -Path ci-track-windows.png.txt -Pattern "^bodies [1-9]")) { throw "the tracker found nobody" }
       - uses: actions/upload-artifact@v4
         with:
-          name: quantum-slice-windows
+          name: quantum-wing-windows
           path: |
-            QuantumSlice-windows-x64.zip
+            QuantumWing-windows-x64.zip
             ci-title-windows.png
             ci-track-windows.png
             ci-track-windows.png.txt
@@ -98,7 +97,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNS_PC=ON \
             -DCMAKE_PREFIX_PATH="$PWD/deps/sdl3" -DONNXRUNTIME_DIR="$PWD/deps/onnxruntime-linux-x64-$ORT_VERSION"
-          cmake --build build --target quantum-slice
+          cmake --build build --target quantum-wing
       - name: Package (.tar.gz and .deb)
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; else version="1.0.1~dev${GITHUB_RUN_NUMBER}"; fi
@@ -106,7 +105,7 @@ jobs:
           stage() {
             local d="$1"
             mkdir -p "$d/lib" "$d/assets" "$d/licenses"
-            cp build/quantum-slice "$d/"
+            cp build/quantum-wing "$d/"
             cp -P deps/sdl3/lib/libSDL3.so* "$d/lib/"
             cp -P "$ort"/lib/libonnxruntime.so* "$d/lib/"
             cp -r assets/. "$d/assets/"
@@ -117,66 +116,37 @@ jobs:
             cp "$ort/ThirdPartyNotices.txt" "$d/licenses/onnxruntime-third-party.txt"
             cp platform/pc/README.txt "$d/"
           }
-          # .tar.gz: unpack anywhere and run ./quantum-slice
-          stage QuantumSlice-linux-x64
-          cp platform/pc/linux/quantum-slice.desktop platform/pc/linux/quantum-slice.png QuantumSlice-linux-x64/
-          tar czf QuantumSlice-linux-x64.tar.gz QuantumSlice-linux-x64
-          # .deb: installs to /opt/quantum-slice with a menu entry
-          pkg=deb/quantum-slice
-          stage "$pkg/opt/quantum-slice"
+          # .tar.gz: unpack anywhere and run ./quantum-wing
+          stage QuantumWing-linux-x64
+          cp platform/pc/linux/quantum-wing.desktop platform/pc/linux/quantum-wing.png QuantumWing-linux-x64/
+          tar czf QuantumWing-linux-x64.tar.gz QuantumWing-linux-x64
+          # .deb: installs to /opt/quantum-wing with a menu entry
+          pkg=deb/quantum-wing
+          stage "$pkg/opt/quantum-wing"
           mkdir -p "$pkg/usr/bin" "$pkg/usr/share/applications" "$pkg/usr/share/icons/hicolor/256x256/apps" "$pkg/DEBIAN"
-          ln -s /opt/quantum-slice/quantum-slice "$pkg/usr/bin/quantum-slice"
-          cp platform/pc/linux/quantum-slice.desktop "$pkg/usr/share/applications/"
-          cp platform/pc/linux/quantum-slice.png "$pkg/usr/share/icons/hicolor/256x256/apps/"
+          ln -s /opt/quantum-wing/quantum-wing "$pkg/usr/bin/quantum-wing"
+          cp platform/pc/linux/quantum-wing.desktop "$pkg/usr/share/applications/"
+          cp platform/pc/linux/quantum-wing.png "$pkg/usr/share/icons/hicolor/256x256/apps/"
           size=$(du -sk "$pkg" | cut -f1)
           sed -e "s/@VERSION@/$version/" -e "s/@SIZE@/$size/" platform/pc/linux/control > "$pkg/DEBIAN/control"
-          dpkg-deb --root-owner-group --build "$pkg" "quantum-slice_${version}_amd64.deb"
-          mv "quantum-slice_${version}_amd64.deb" QuantumSlice-ubuntu-amd64.deb
+          dpkg-deb --root-owner-group --build "$pkg" "quantum-wing_${version}_amd64.deb"
+          mv "quantum-wing_${version}_amd64.deb" QuantumWing-ubuntu-amd64.deb
       - name: Check that the game starts
         run: |
           sudo apt-get install -y xvfb
-          cd QuantumSlice-linux-x64
+          cd QuantumWing-linux-x64
           MESA_SHADER_CACHE_DISABLE=true timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" \
-            env SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy ./quantum-slice --demo --shot ../ci-title.png --frames 60
+            env SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy ./quantum-wing --demo --shot ../ci-title.png --frames 60
           test -s ../ci-title.png
           MESA_SHADER_CACHE_DISABLE=true timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" \
-            env SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy ./quantum-slice --image ../docs/screenshots/en-versus.jpg --shot ../ci-track.png --frames 90
+            env SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy ./quantum-wing --image ../tests/data/people.jpg --shot ../ci-track.png --frames 90
           cat ../ci-track.png.txt
           grep -q "^bodies [1-9]" ../ci-track.png.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: quantum-slice-ubuntu
+          name: quantum-wing-ubuntu
           path: |
-            QuantumSlice-linux-x64.tar.gz
-            QuantumSlice-ubuntu-amd64.deb
+            QuantumWing-linux-x64.tar.gz
+            QuantumWing-ubuntu-amd64.deb
             ci-title.png
             ci-track.png
-
-  # On a version tag, add the Windows and Ubuntu downloads to the public release
-  # that the Android workflow makes (or make it, if that has not happened yet).
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, ubuntu]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-      - name: Upload to the public repo's release
-        env:
-          GH_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "PUBLIC_REPO_TOKEN is not set, skipping"; exit 0; fi
-          version="${GITHUB_REF_NAME#v}"
-          tag="ninja-v$version"
-          files="out/quantum-slice-windows/QuantumSlice-windows-x64.zip out/quantum-slice-ubuntu/QuantumSlice-linux-x64.tar.gz out/quantum-slice-ubuntu/QuantumSlice-ubuntu-amd64.deb"
-          for i in $(seq 1 30); do
-            if gh release view "$tag" --repo Quantum-Billing-Company/public >/dev/null 2>&1; then break; fi
-            sleep 30
-          done
-          if gh release view "$tag" --repo Quantum-Billing-Company/public >/dev/null 2>&1; then
-            gh release upload "$tag" $files --clobber --repo Quantum-Billing-Company/public
-          else
-            gh release create "$tag" $files --repo Quantum-Billing-Company/public \
-              --title "Quantum Slice $version" --notes "Quantum Slice $version."
-          fi

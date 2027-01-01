@@ -62,7 +62,7 @@ void Space::start(int players, const ShipKind* kinds, bool demo) {
         s.hull = st.hull;
         s.shield = st.shield;
         s.missiles = float(st.missiles);
-        s.center = nPlayers_ == 1 ? 0.0f : (i == 0 ? -4.5f : 4.5f);
+        s.center = nPlayers_ == 1 ? 0.0f : (i == 0 ? -6.0f : 6.0f);
         s.pos = vec3(s.center, 0.5f, 0);
         ships_[i] = s;
     }
@@ -174,30 +174,31 @@ void Space::spawnEnemy(EnemyKind k, vec3 pos) {
     switch (k) {
         case EnemyKind::Shard:
             e.hp = 1 + (wave_ >= 8 ? 1 : 0);
-            e.radius = 1.7f;
+            e.radius = 3.2f;
             e.fireT = frange(1.2f, 3.0f);
+            e.holdZ = frange(-115.0f, -70.0f);
             e.vel = vec3(0, 0, frange(18, 26));
             break;
         case EnemyKind::Diver:
             e.hp = 1;
-            e.radius = 1.4f;
+            e.radius = 2.6f;
             e.vel = vec3(0, 0, frange(38, 48));
             break;
         case EnemyKind::Mine:
             e.hp = 2;
-            e.radius = 1.4f;
+            e.radius = 2.6f;
             e.vel = vec3(frange(-1, 1), frange(-1, 1), 4);
             break;
         case EnemyKind::Rock:
             e.size = frange(0.8f, 2.2f);
             e.hp = std::ceil(e.size * 2.0f);
-            e.radius = 1.3f * e.size;
+            e.radius = 2.2f * e.size;
             e.vel = vec3(frange(-1.5f, 1.5f), frange(-1, 1), frange(0, 6));
             e.spin = e.spin * 0.5f;
             break;
         case EnemyKind::Carrier:
             e.hp = 70 + 30 * sector;
-            e.radius = 7.0f;
+            e.radius = 7.0f;  // carrier hits are tested on a stretched ellipsoid
             e.vel = vec3(0, 0, 30);
             e.holdZ = -150;
             e.fireT = 3.5f;
@@ -354,8 +355,13 @@ void Space::updateShip(int i, float dt, const PilotInput& in) {
     s.missiles = std::min(float(st.missiles), s.missiles + dt / 2.5f);
 
     // ---- flying
-    float half = nPlayers_ > 1 ? kBoxX * 0.75f : kBoxX;
-    float tx = clampf(s.center + in.steerX * half, -kBoxX, kBoxX);
+    // in co-op each ship keeps to its own half of the sky so they never sit on top of each other
+    float half = nPlayers_ > 1 ? kBoxX * 0.55f : kBoxX;
+    float lo = -kBoxX, hi = kBoxX;
+    if (nPlayers_ > 1) {
+        if (s.center < 0) hi = 1.0f; else lo = -1.0f;
+    }
+    float tx = clampf(s.center + in.steerX * half, lo, hi);
     float ty = clampf(in.steerY * kBoxY, -kBoxY, kBoxY);
     float k = st.agility * (in.boost ? 1.2f : 1.0f);
     vec3 target(tx, ty, 0);
@@ -405,7 +411,7 @@ void Space::updateShip(int i, float dt, const PilotInput& in) {
             vec3 dir(0, 0, -1);
             float best = 0.25f;
             for (const auto& e : enemies_) {
-                if (e.pos.z > -10 || e.pos.z < -230) continue;
+                if (e.pos.z > -10 || e.pos.z < -165) continue;
                 vec3 d = normalize(e.pos - s.pos);
                 float off = std::hypot(d.x, d.y);
                 if (off < best) { best = off; dir = d; }
@@ -414,7 +420,7 @@ void Space::updateShip(int i, float dt, const PilotInput& in) {
             b.pos = from;
             b.vel = normalize(dir) * 260.0f;
             b.owner = i;
-            b.life = 1.2f;
+            b.life = 0.75f;
             b.damage = st.laserDamage;
             bolts_.push_back(b);
         }
@@ -600,6 +606,13 @@ void Space::updateEnemies(float dt) {
                 e.vel.y = approach(e.vel.y, (want.y - e.pos.y) * 0.6f, 1.5f, dt);
                 e.rot = quatLookRotation(normalize(vec3(-e.vel.x * 0.02f, -e.vel.y * 0.02f, 1)), vec3(0, 1, 0)) *
                         quat::axisAngle(vec3(0, 0, 1), std::sin(e.t * 2 + e.phase) * 0.4f);
+                // hover in front of the players for a while, then fly past
+                if (e.pos.z > e.holdZ && e.hold < 5.0f) {
+                    e.hold += dt;
+                    e.vel.z = approach(e.vel.z, -speed_ + 3.0f, 2.5f, dt);
+                } else if (e.hold >= 5.0f) {
+                    e.vel.z = approach(e.vel.z, 20.0f, 1.0f, dt);
+                }
                 e.fireT -= dt;
                 if (e.fireT <= 0 && e.pos.z > -200 && e.pos.z < -35 && tgt >= 0 && countdown_ <= 0) {
                     e.fireT = std::max(1.4f, 3.2f - wave_ * 0.12f) + frand();
@@ -677,8 +690,8 @@ void Space::updateEnemies(float dt) {
         for (int i = 0; i < nPlayers_; ++i) {
             Ship& s = ships_[i];
             if (!s.alive) continue;
-            float reach = e.radius + (s.shieldOn ? 3.0f : 1.3f);
-            if (e.kind == EnemyKind::Mine) reach = std::max(reach, 3.2f);
+            float reach = e.radius * 0.7f + (s.shieldOn ? 3.0f : 1.3f);
+            if (e.kind == EnemyKind::Mine) reach = std::max(reach, 3.6f);
             if (e.kind == EnemyKind::Carrier) continue;
             if (length2(e.pos - s.pos) < reach * reach) {
                 float dmg = e.kind == EnemyKind::Mine ? 35.0f : (e.kind == EnemyKind::Rock ? 20.0f * e.size : 28.0f);

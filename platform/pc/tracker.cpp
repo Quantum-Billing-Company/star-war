@@ -101,7 +101,7 @@ struct Model {
 }  // namespace
 
 struct Tracker::Impl {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "quantum-slice"};
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "quantum-wing"};
     Model poseLite, poseFull, face;
     std::thread worker;
     std::mutex m;

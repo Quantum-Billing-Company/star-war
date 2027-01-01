@@ -15,9 +15,9 @@
         android:isGame="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Ninja">
+        android:theme="@style/Theme.Wing">
         <activity
-            android:name=".NinjaActivity"
+            android:name=".WingActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|screenLayout|smallestScreenSize|uiMode|density|navigation"
             android:exported="true"
             android:launchMode="singleTask"
@@ -25,7 +25,7 @@
             android:screenOrientation="sensorLandscape">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="ninja" />
+                android:value="wing" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
