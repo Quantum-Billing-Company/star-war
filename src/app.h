@@ -72,6 +72,13 @@ private:
         float since = 0;
         float trailT[12] = {0}, trailX[12] = {0};
         int trailN = 0;
+        OneEuro fx, fy;   // steadies the pointer; the game's own body input is not filtered here
+    };
+    // Slowly followed shoulder and hip reference for one player's pointer box, so
+    // small shoulder jitter doesn't shake the whole box.
+    struct CursorFrame {
+        bool init = false;
+        float sw = 0, midX = 0, shY = 0, hipY = 0, lsx = 0, rsx = 0;
     };
 
     void loadSettings();
@@ -146,6 +153,7 @@ private:
     float keyIdle_ = 99;
     vec2 keySteer_;
     HandCursor cursors_[kMaxPlayers * 2];
+    CursorFrame cursorFrames_[kMaxPlayers];
     std::unordered_map<uint32_t, float> hover_;
     std::unordered_map<uint32_t, bool> hoverSeen_;
     float pressCooldown_ = 0;

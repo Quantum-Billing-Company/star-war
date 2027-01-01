@@ -131,9 +131,12 @@ bool App::button(const std::string& label, float x, float y, float w, float h, b
     float prog = 0;
     auto it = hover_.find(id);
     if (it != hover_.end()) prog = it->second;
+    // Once a hand is holding a button, let the pointer wander a little outside it
+    // without losing the hold, so a slightly shaky hand still gets there.
+    float m = prog > 0 ? std::min(18 * u, h * 0.35f) : 0.0f;
     for (auto& c : cursors_) {
         if (!c.active || (buttonOwner_ >= 0 && c.owner != buttonOwner_)) continue;
-        if (c.pos.x >= x && c.pos.x <= x + w && c.pos.y >= y && c.pos.y <= y + h) {
+        if (c.pos.x >= x - m && c.pos.x <= x + w + m && c.pos.y >= y - m && c.pos.y <= y + h + m) {
             hovered = true;
             c.progress = std::max(c.progress, prog);
         }
@@ -191,27 +194,48 @@ void App::updateCursors(float dt) {
         for (auto [bi, owner] : use) {
             const BodyFrame& b = bodies_[size_t(bi)];
             const Landmark &ls = b.lm[LeftShoulder], &rs = b.lm[RightShoulder];
-            float sw = std::max(0.04f, std::fabs(ls.x - rs.x) * ia);
-            float midX = (ls.x + rs.x) * 0.5f;
-            float hipY = (b.lm[LeftHip].y + b.lm[RightHip].y) * 0.5f, shY = (ls.y + rs.y) * 0.5f;
+            // The pointer box hangs off the shoulders. Follow them slowly: the
+            // shoulders wobble a little every frame, and without this the whole
+            // box (and so the pointer) shakes up and down with them.
+            CursorFrame& fr = cursorFrames_[owner];
+            float rawSw = std::max(0.04f, std::fabs(ls.x - rs.x) * ia);
+            float rawHipY = (b.lm[LeftHip].y + b.lm[RightHip].y) * 0.5f, rawShY = (ls.y + rs.y) * 0.5f;
+            if (!fr.init) {
+                fr = {true, rawSw, (ls.x + rs.x) * 0.5f, rawShY, rawHipY, ls.x, rs.x};
+            } else {
+                float a = 1.0f - std::exp(-dt / 0.45f);
+                fr.sw += (rawSw - fr.sw) * a;
+                fr.midX += ((ls.x + rs.x) * 0.5f - fr.midX) * a;
+                fr.shY += (rawShY - fr.shY) * a;
+                fr.hipY += (rawHipY - fr.hipY) * a;
+                fr.lsx += (ls.x - fr.lsx) * a;
+                fr.rsx += (rs.x - fr.rsx) * a;
+            }
+            float sw = fr.sw, midX = fr.midX, shY = fr.shY, hipY = fr.hipY;
             for (int hnd = 0; hnd < 2; ++hnd) {
-                const Landmark& sh = hnd == 0 ? ls : rs;
+                float shx = hnd == 0 ? fr.lsx : fr.rsx;
                 const Landmark& wr = b.lm[hnd == 0 ? LeftWrist : RightWrist];
                 const Landmark& ix = b.lm[hnd == 0 ? LeftIndex : RightIndex];
                 if (wr.vis < 0.5f) continue;
                 if (wr.y > shY + (hipY - shY) * 0.8f) continue;
-                vec2 pt = ix.vis > 0.3f ? vec2(ix.x, ix.y) : vec2(wr.x, wr.y);
-                float out = sh.x >= midX ? 1.0f : -1.0f;
+                // Point between wrist and index finger: steadier than the finger
+                // alone, and no jump when the finger's visibility comes and goes.
+                vec2 pt(wr.x, wr.y);
+                if (ix.vis > 0.3f) pt = pt + (vec2(ix.x, ix.y) - pt) * 0.5f;
+                float out = shx >= midX ? 1.0f : -1.0f;
                 float zw = 1.9f * sw / ia, zh = 1.5f * sw;
-                float cx = sh.x + out * 0.5f * sw / ia, cy = shY + 0.2f * sw;
+                float cx = shx + out * 0.5f * sw / ia, cy = shY + 0.2f * sw;
                 float uu = (pt.x - (cx - zw * 0.5f)) / zw, vv = (pt.y - (cy - zh * 0.5f)) / zh;
                 vec2 target(clampf(uu, 0, 1) * float(w_), clampf(vv, 0, 1) * float(h_));
                 int k = owner * 2 + (out > 0 ? 1 : 0);
                 HandCursor& c = cursors_[k];
-                if (!c.active) { c.pos = target; c.since = 0; c.trailN = 0; }
+                if (!c.active) { c.pos = target; c.since = 0; c.trailN = 0; c.fx.reset(); c.fy.reset(); }
                 c.active = true;
                 c.owner = owner;
-                c.pos = c.pos + (target - c.pos) * (1.0f - std::exp(-dt * 16.0f));
+                // One Euro filter in screen-height units: holds still when the hand
+                // is still, follows quickly when the hand really moves.
+                float sc = float(h_);
+                c.pos = vec2(c.fx.filter(target.x / sc, dt, 0.9f, 1.2f), c.fy.filter(target.y / sc, dt, 0.9f, 1.2f)) * sc;
                 c.since += dt;
                 if (c.trailN == 12) {
                     for (int q = 1; q < 12; ++q) { c.trailT[q - 1] = c.trailT[q]; c.trailX[q - 1] = c.trailX[q]; }
@@ -234,6 +258,8 @@ void App::updateCursors(float dt) {
             }
         }
     }
+    for (int o = 0; o < kMaxPlayers; ++o)
+        if (!seen[o * 2] && !seen[o * 2 + 1]) cursorFrames_[o].init = false;
     if (debugCursor_ && menu) {
         cursors_[0].active = seen[0] = true;
         cursors_[0].owner = 0;
@@ -548,7 +574,9 @@ void App::frame(float dt) {
     updateCursors(dt);
     drawScene();
     for (auto it = hover_.begin(); it != hover_.end();) {
-        if (!hoverSeen_.count(it->first)) it = hover_.erase(it);
+        // a hand that slips off a button for a moment loses its hold slowly, not all at once
+        if (!hoverSeen_.count(it->first)) it->second -= dt * 2.5f;
+        if (it->second <= 0 && !hoverSeen_.count(it->first)) it = hover_.erase(it);
         else ++it;
     }
     for (auto& kv : hoverSeen_) hover_[kv.first] = std::min(1.0f, hover_[kv.first] + dt);
