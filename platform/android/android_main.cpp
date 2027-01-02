@@ -69,6 +69,7 @@ public:
         });
     }
     bool cameraPermission() override { return gCameraPermission.load(); }
+    bool deviceStrained() override { return gDeviceStrained.load(); }
     void requestCameraPermission() override {
         withJava([&](JNIEnv* env, jobject act, jclass cls) {
             jmethodID m = env->GetMethodID(cls, "requestCameraPermission", "()V");

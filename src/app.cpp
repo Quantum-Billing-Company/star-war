@@ -483,6 +483,7 @@ void App::frame(float dt) {
     if (menuScreen) platform_->setTracking(platform_->cameraPermission() ? 1 : 0, false, false);
     else if (screen_ != Screen::Loading) platform_->setTracking(players_, false, settings_.accurate);
     pumpVision(dt);
+    if (platform_->deviceStrained()) renderer_.setStrained(true);
     if (soak_) {
         soakT_ += dt;
         if (screen_ == Screen::Title && soakT_ > 20) {

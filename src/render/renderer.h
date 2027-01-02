@@ -18,6 +18,8 @@ public:
     void setQuality(Quality q);
     bool low() const { return low_; }
     bool softwareGpu() const { return software_; }
+    // The device is hot or struggling: on Auto, switch to low graphics.
+    void setStrained(bool on);
     int width() const { return w_; }
     int height() const { return h_; }
     float aspect() const { return float(w_) / float(h_); }
@@ -43,7 +45,7 @@ private:
     void dust(float speed, float travel);
 
     int w_ = 1, h_ = 1;
-    bool low_ = false, software_ = false;
+    bool low_ = false, software_ = false, strained_ = false;
     Quality quality_ = Quality::Auto;
     float time_ = 0;
     mat4 view_, proj_, viewProj_;

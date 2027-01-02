@@ -12,6 +12,7 @@ using namespace ns;
 namespace ns {
 std::atomic<bool> gCameraPermission{false};
 std::atomic<bool> gCameraDenied{false};
+std::atomic<bool> gDeviceStrained{false};
 }
 
 static inline uint8_t clamp8(int v) { return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v)); }
@@ -49,14 +50,26 @@ extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nati
             row[ox * 4 + 3] = 255;
         }
     }
+    // The game only needs the picture's shape here; the pixels go to the body
+    // tracker from Java. (Copying every 1.2 MB frame into the feed as well cost
+    // memory bandwidth on phones for nothing.)
     VisionFeed& f = visionFeed();
     std::lock_guard<std::mutex> lk(f.m);
-    f.image.w = ow;
-    f.image.h = oh;
-    f.image.rgba.assign(out, out + size_t(ow) * oh * 4);
-    f.image.serial++;
     f.imageAspect = float(ow) / float(oh);
     f.cameraRunning = true;
+}
+
+// Every few seconds from Java: average body tracker time per frame and the
+// phone's thermal status (PowerManager: 2 = moderate, 3 = severe and up).
+extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeTrackerLoad(JNIEnv*, jclass, jfloat detectMs,
+                                                                                                jfloat fps, jint thermal) {
+    static float best = 1e9f;
+    static int slowReports = 0;
+    (void)fps;
+    if (detectMs > 0) best = std::min(best, detectMs);
+    bool slow = detectMs > 22.0f && detectMs > best * 1.5f;
+    slowReports = slow ? slowReports + 1 : 0;
+    if (thermal >= 2 || slowReports >= 2) gDeviceStrained = true;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_quantumbilling_wing_WingActivity_nativeOnPoses(JNIEnv* env, jclass, jfloatArray data,

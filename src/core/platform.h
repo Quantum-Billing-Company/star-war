@@ -20,6 +20,8 @@ public:
     virtual bool cameraPermission() { return true; }
     virtual void requestCameraPermission() {}
     virtual std::string platformName() { return "desktop"; }
+    // True once the device is hot or struggling (phones); graphics on Auto then step down.
+    virtual bool deviceStrained() { return false; }
 };
 
 // Menus and keyboard play (PC): arrows fly, Space lasers, X missiles, Z sweep,

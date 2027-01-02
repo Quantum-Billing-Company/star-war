@@ -151,11 +151,18 @@ void Renderer::shutdown() {
 
 void Renderer::setQuality(Quality q) {
     quality_ = q;
-    bool low = q == Quality::Low || (q == Quality::Auto && software_);
+    bool low = q == Quality::Low || (q == Quality::Auto && (software_ || strained_));
     if (low != low_) {
         low_ = low;
         resize(w_, h_);
     }
+}
+
+void Renderer::setStrained(bool on) {
+    if (on == strained_) return;
+    strained_ = on;
+    logInfo("device strained: %d", int(on));
+    setQuality(quality_);
 }
 
 void Renderer::resize(int w, int h) {
@@ -163,6 +170,13 @@ void Renderer::resize(int w, int h) {
     h_ = std::max(1, h);
     scene_.destroy(); bloomA_.destroy(); bloomB_.destroy(); bloomC_.destroy(); bloomD_.destroy();
     float scale = low_ ? 0.6f : 1.0f;
+#ifdef __ANDROID__
+    // Phones have very dense screens: draw the 3D scene at about 1.1 megapixels
+    // at most (the menus and HUD stay sharp), so the GPU has room left for the
+    // body tracker and the phone doesn't heat up as fast.
+    float budget = std::sqrt(1.1e6f / float(w_ * h_));
+    scale = std::min(scale, std::min(1.0f, budget) * (low_ ? 0.75f : 1.0f));
+#endif
     int sw = std::max(16, int(w_ * scale)), sh = std::max(16, int(h_ * scale));
     int msaa = low_ ? 0 : 4;
     hdr_ = scene_.create(sw, sh, GL_RGBA16F, true, msaa) || scene_.create(sw, sh, GL_RGBA16F, true, 0);

@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.Debug;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -46,6 +47,7 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -69,6 +71,7 @@ public class WingActivity extends NativeActivity {
     static native void nativeOnPoses(float[] data, int count, long timeNanos);
     static native void nativeOnFaces(float[] points, float[] matrices, int count);
     static native void nativeCameraState(boolean permission, boolean denied, boolean running);
+    static native void nativeTrackerLoad(float detectMs, float fps, int thermal);
 
     private HandlerThread camThread;
     private Handler camHandler;
@@ -82,6 +85,10 @@ public class WingActivity extends NativeActivity {
     private volatile boolean cameraOpening = false;
 
     private PoseLandmarker pose;
+    // One body tracker per setting (1 or 2 bodies, fast or accurate), kept for the
+    // whole session. Menus ask for 1 body and a two-player game for 2; closing and
+    // rebuilding the GPU tracker on every switch made phones slower game after game.
+    private final HashMap<Integer, PoseLandmarker> poses = new HashMap<>();
     private FaceLandmarker face;
     private int poseBodies = 0;
     private boolean poseAccurate = false;
@@ -103,12 +110,24 @@ public class WingActivity extends NativeActivity {
     private int statFrames = 0;
     private double statDetectMs = 0;
     private volatile int thermal = 0;
+    private PowerManager.OnThermalStatusChangedListener thermalListener;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         hideSystemBars();
         reportPermission();
+        // Ask for steady clocks where the phone offers it, instead of full speed
+        // that drops once the phone heats up, and follow the phone's heat.
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            if (pm.isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true);
+            if (Build.VERSION.SDK_INT >= 29) {
+                thermal = pm.getCurrentThermalStatus();
+                thermalListener = status -> thermal = status;
+                pm.addThermalStatusListener(thermalListener);
+            }
+        }
     }
 
     @Override
@@ -129,7 +148,14 @@ public class WingActivity extends NativeActivity {
     @Override
     protected void onDestroy() {
         stopCamera();
-        closeTrackers();
+        // close the trackers on the camera thread, after any frame it is still on
+        if (camHandler != null) camHandler.post(this::closeTrackers);
+        else closeTrackers();
+        if (camThread != null) camThread.quitSafely();
+        if (Build.VERSION.SDK_INT >= 29 && thermalListener != null) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) pm.removeThermalStatusListener(thermalListener);
+        }
         super.onDestroy();
     }
 
@@ -340,9 +366,13 @@ public class WingActivity extends NativeActivity {
     // ------------------------------------------------------------ trackers
     private void ensureTrackers() {
         int bodies = Math.max(1, wantBodies);
+        int key = bodies * 2 + (wantAccurate ? 1 : 0);
         if (pose == null || poseBodies != bodies || poseAccurate != wantAccurate) {
-            if (pose != null) pose.close();
-            pose = null;
+            pose = poses.get(key);
+            poseBodies = bodies;
+            poseAccurate = wantAccurate;
+        }
+        if (pose == null) {
             String model = wantAccurate ? "models/pose_landmarker_full.task" : "models/pose_landmarker_lite.task";
             for (Delegate delegate : new Delegate[] {Delegate.GPU, Delegate.CPU}) {
                 try {
@@ -355,14 +385,13 @@ public class WingActivity extends NativeActivity {
                             .setMinTrackingConfidence(0.5f)
                             .build();
                     pose = PoseLandmarker.createFromOptions(this, o);
-                    Log.i(TAG, "body tracker on " + delegate);
+                    poses.put(key, pose);
+                    Log.i(TAG, "body tracker (" + bodies + (wantAccurate ? ", accurate" : "") + ") on " + delegate);
                     break;
                 } catch (Exception e) {
                     Log.w(TAG, "body tracker " + delegate + " failed", e);
                 }
             }
-            poseBodies = bodies;
-            poseAccurate = wantAccurate;
         }
         if (wantFaces && face == null) {
             for (Delegate delegate : new Delegate[] {Delegate.GPU, Delegate.CPU}) {
@@ -383,13 +412,14 @@ public class WingActivity extends NativeActivity {
     }
 
     private void closeTrackers() {
-        if (pose != null) pose.close();
+        for (PoseLandmarker p : poses.values()) p.close();
+        poses.clear();
         if (face != null) face.close();
         pose = null;
         face = null;
     }
 
-    // Every 5 seconds: log how long the body tracker takes and the memory in use.
+    // Every 5 seconds: report and log how long the body tracker takes and the memory in use.
     private void reportLoad(long now) {
         if (statStart == 0) { statStart = now; return; }
         long span = now - statStart;
@@ -406,7 +436,10 @@ public class WingActivity extends NativeActivity {
         statDetectMs = 0;
     }
 
-    private void onLoad(float ms, float fps) {}
+    // tell the game: on a hot phone, or once the tracker has clearly slowed, graphics step down
+    private void onLoad(float ms, float fps) {
+        nativeTrackerLoad(ms, fps, thermal);
+    }
 
     private void onImage(ImageReader r) {
         Image img;
