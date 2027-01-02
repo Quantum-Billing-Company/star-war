@@ -1,0 +1,68 @@
+name: Android soak test
+
+# Started by hand: builds the APK for a commit, runs it on an emulator for a
+# while in soak mode and records memory and body tracker speed every minute.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to test (empty = the branch you start it on)
+        required: false
+        default: ""
+      minutes:
+        description: How many minutes to run
+        required: false
+        default: "25"
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - name: Keep the soak script from the current branch
+        if: inputs.sha != ''
+        run: |
+          git fetch --depth 1 origin "${{ github.sha }}"
+          git show "${{ github.sha }}:tools/soak/run_soak.sh" > /tmp/run_soak.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back none
+          script: bash $( [ -f /tmp/run_soak.sh ] && echo /tmp/run_soak.sh || echo tools/soak/run_soak.sh ) android/app/build/outputs/apk/release/app-release.apk ${{ inputs.minutes }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ inputs.sha || github.sha }}
+          path: |
+            soak.csv
+            soak-logcat.txt
+            soak-meminfo-end.txt
+      - name: Summary
+        if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat soak.csv >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

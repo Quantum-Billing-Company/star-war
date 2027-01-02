@@ -17,6 +17,7 @@ import android.media.Image;
 import android.media.ImageReader;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Debug;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
@@ -97,6 +98,12 @@ public class WingActivity extends NativeActivity {
     private int frameCount = 0;
     private final float[] poseBuf = new float[2 * 33 * 5];
 
+    // load report (log): body tracker time and memory in use
+    private long statStart = 0;
+    private int statFrames = 0;
+    private double statDetectMs = 0;
+    private volatile int thermal = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -168,6 +175,12 @@ public class WingActivity extends NativeActivity {
         wantFaces = faces;
         wantAccurate = accurate;
         runOnUiThread(this::updateCamera);
+    }
+
+    // Test runs on the emulator: "adb shell am start ... --ez soak true" makes the
+    // game switch between the menu and two-player games by itself.
+    public boolean soakMode() {
+        return getIntent() != null && getIntent().getBooleanExtra("soak", false);
     }
 
     public boolean hasCameraPermission() {
@@ -376,6 +389,25 @@ public class WingActivity extends NativeActivity {
         face = null;
     }
 
+    // Every 5 seconds: log how long the body tracker takes and the memory in use.
+    private void reportLoad(long now) {
+        if (statStart == 0) { statStart = now; return; }
+        long span = now - statStart;
+        if (span < 5000 || statFrames == 0) return;
+        float ms = (float) (statDetectMs / statFrames);
+        float fps = statFrames * 1000f / span;
+        onLoad(ms, fps);
+        Runtime rt = Runtime.getRuntime();
+        Log.i(TAG, String.format(java.util.Locale.US,
+                "tracker %.1f fps, %.1f ms per frame, java %d MB, native %d MB, thermal %d",
+                fps, ms, (rt.totalMemory() - rt.freeMemory()) >> 20, Debug.getNativeHeapAllocatedSize() >> 20, thermal));
+        statStart = now;
+        statFrames = 0;
+        statDetectMs = 0;
+    }
+
+    private void onLoad(float ms, float fps) {}
+
     private void onImage(ImageReader r) {
         Image img;
         try {
@@ -410,7 +442,10 @@ public class WingActivity extends NativeActivity {
             if (pose != null) {
                 long ts = Math.max(now, lastPoseTs + 1);
                 lastPoseTs = ts;
+                long t0 = System.nanoTime();
                 PoseLandmarkerResult res = pose.detectForVideo(mp, ts);
+                statDetectMs += (System.nanoTime() - t0) * 1e-6;
+                statFrames++;
                 List<List<NormalizedLandmark>> bodies = res.landmarks();
                 int n = Math.min(2, bodies.size());
                 for (int b = 0; b < n; ++b) {
@@ -427,6 +462,7 @@ public class WingActivity extends NativeActivity {
                 }
                 nativeOnPoses(poseBuf, n, System.nanoTime());
             }
+            reportLoad(now);
             frameCount++;
             if (wantFaces && face != null && frameCount % 2 == 0) {
                 long ts = Math.max(now, lastFaceTs + 1);

@@ -53,6 +53,8 @@ public:
     void debugSelect(int players);
     void debugCalibrate(int players);
     void debugScreen(Screen s) { screen_ = s; }
+    // Test runs: switch between the menu and two-player demo games by itself.
+    void setSoak(bool on) { soak_ = on; soakT_ = 0; }
     void debugAdvance(float seconds, float step = 1.0f / 60);
     void debugSetDemoBodies(bool on) { demoBodies_ = on; }
     void debugEndGame() { endGame(); }
@@ -160,6 +162,8 @@ private:
     int buttonOwner_ = -1;
     int swipe_[kMaxPlayers] = {0, 0};
     float swipeCooldown_[kMaxPlayers] = {0, 0};
+    bool soak_ = false;
+    float soakT_ = 0;
     bool debugCursor_ = false;
     vec2 debugCursorPos_;
     float pauseHold_ = 0;

@@ -182,6 +182,12 @@ void handleCmd(android_app* app, int32_t cmd) {
                 if (!e->game) {
                     e->game = std::make_unique<App>(e->platform.get());
                     if (!e->game->init(e->width, e->height)) __android_log_print(ANDROID_LOG_ERROR, "wing", "init failed");
+                    bool soak = false;
+                    e->platform->withJava([&](JNIEnv* env, jobject act, jclass cls) {
+                        jmethodID m = env->GetMethodID(cls, "soakMode", "()Z");
+                        if (m) soak = env->CallBooleanMethod(act, m) != JNI_FALSE;
+                    });
+                    if (soak) e->game->setSoak(true);
                 } else {
                     e->game->resize(e->width, e->height);
                 }
